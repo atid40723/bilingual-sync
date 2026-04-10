@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bilingual Sync Browser</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0f11;
+    --surface: #18181c;
+    --surface2: #222228;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.15);
+    --text: #f0f0f2;
+    --muted: #888896;
+    --accent: #7c6fff;
+    --accent2: #ff6b6b;
+    --green: #4ade80;
+    --amber: #fbbf24;
+    --font: 'IBM Plex Sans Thai', 'IBM Plex Sans', sans-serif;
+  }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── TOP BAR ── */
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .logo {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    white-space: nowrap;
+    padding-right: 10px;
+    border-right: 1px solid var(--border2);
+  }
+
+  .url-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .url-wrap:focus-within { border-color: var(--accent); }
+
+  .url-prefix {
+    font-size: 12px;
+    color: var(--muted);
+    padding: 0 8px 0 12px;
+    white-space: nowrap;
+  }
+
+  #urlInput {
+    flex: 1;
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 13px;
+    padding: 8px 4px;
+  }
+  #urlInput::placeholder { color: var(--muted); }
+
+  .btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: none;
+    font-family: var(--font);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover { background: #6a5ff0; transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+
+  .btn-ghost {
+    background: var(--surface2);
+    color: var(--muted);
+    border: 1px solid var(--border2);
+  }
+  .btn-ghost:hover { color: var(--text); border-color: var(--border2); background: var(--surface); }
+
+  /* ── PRESET CHIPS ── */
+  .presets {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    overflow-x: auto;
+  }
+  .presets::-webkit-scrollbar { display: none; }
+
+  .preset-label { font-size: 11px; color: var(--muted); white-space: nowrap; }
+
+  .chip {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--border2);
+    background: var(--surface2);
+    color: var(--muted);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s;
+  }
+  .chip:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  /* ── FRAMES AREA ── */
+  .frames-area {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 4px 1fr;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  .pane {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-width: 0;
+  }
+
+  .pane-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .lang-flag {
+    font-size: 16px;
+    line-height: 1;
+  }
+
+  .lang-name {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+
+  .pane-url {
+    font-size: 11px;
+    color: var(--muted);
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--border2);
+    flex-shrink: 0;
+    transition: background 0.3s;
+  }
+  .status-dot.loading { background: var(--amber); animation: pulse 1s infinite; }
+  .status-dot.ready { background: var(--green); }
+  .status-dot.error { background: var(--accent2); }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  .open-tab-btn {
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--border2);
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-family: var(--font);
+    transition: all 0.15s;
+    flex-shrink: 0;
+  }
+  .open-tab-btn:hover { color: var(--text); background: var(--surface2); }
+
+  .frame-container {
+    flex: 1;
+    position: relative;
+    background: #fff;
+    overflow: hidden;
+  }
+
+  .frame-container iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    display: block;
+  }
+
+  .frame-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    background: var(--surface);
+    transition: opacity 0.3s;
+  }
+  .frame-overlay.hidden { display: none; }
+
+  .overlay-icon { font-size: 32px; opacity: 0.4; }
+  .overlay-text { font-size: 13px; color: var(--muted); text-align: center; line-height: 1.6; }
+  .overlay-blocked {
+    font-size: 11px;
+    color: var(--accent2);
+    background: rgba(255,107,107,0.1);
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid rgba(255,107,107,0.2);
+  }
+
+  /* ── DIVIDER ── */
+  .divider {
+    background: var(--border);
+    cursor: col-resize;
+    transition: background 0.15s;
+    position: relative;
+  }
+  .divider:hover { background: var(--accent); }
+  .divider::after {
+    content: '⋮';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%,-50%);
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  /* ── STATUS BAR ── */
+  .statusbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 16px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .statusbar .sep { opacity: 0.3; }
+  .statusbar a { color: var(--accent); text-decoration: none; }
+  .statusbar a:hover { text-decoration: underline; }
+
+  .sync-indicator {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: auto;
+    color: var(--green);
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .sync-icon { font-size: 12px; }
+
+  /* ── TH BADGE ── */
+  .badge-th { color: #4ade80; }
+  .badge-en { color: #7c6fff; }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="logo">🌐 BiSync</div>
+  <div class="url-wrap">
+    <span class="url-prefix">URL</span>
+    <input id="urlInput" type="text" placeholder="พิมพ์ URL เช่น wikipedia.org หรือ bbc.com" value="wikipedia.org" />
+  </div>
+  <button class="btn btn-primary" onclick="loadURL()">เปิด →</button>
+  <button class="btn btn-ghost" onclick="openBothTabs()">เปิดแท็บคู่ ↗</button>
+</div>
+
+<!-- PRESETS -->
+<div class="presets">
+  <span class="preset-label">ลองเปิด:</span>
+  <div class="chip" onclick="loadPreset('wikipedia.org')">Wikipedia</div>
+  <div class="chip" onclick="loadPreset('bbc.com')">BBC</div>
+  <div class="chip" onclick="loadPreset('reuters.com')">Reuters</div>
+  <div class="chip" onclick="loadPreset('voa')">VOA / VOT</div>
+  <div class="chip" onclick="loadPreset('theguardian.com')">The Guardian</div>
+  <div class="chip" onclick="loadPreset('un.org')">UN</div>
+  <div class="chip" onclick="loadPreset('who.int')">WHO</div>
+</div>
+
+<!-- FRAMES -->
+<div class="frames-area" id="framesArea">
+
+  <!-- TH PANE -->
+  <div class="pane" id="paneTH">
+    <div class="pane-header">
+      <span class="lang-flag">🇹🇭</span>
+      <span class="lang-name badge-th">ภาษาไทย</span>
+      <span class="pane-url" id="urlShowTH">—</span>
+      <div class="status-dot" id="dotTH"></div>
+      <button class="open-tab-btn" onclick="openTab('th')">เปิดแท็บ ↗</button>
+    </div>
+    <div class="frame-container">
+      <iframe id="frameTH" src="about:blank" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+      <div class="frame-overlay" id="overlayTH">
+        <div class="overlay-icon">🇹🇭</div>
+        <div class="overlay-text">พิมพ์ URL แล้วกด <strong>เปิด</strong><br>หน้าภาษาไทยจะแสดงที่นี่</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DIVIDER -->
+  <div class="divider" id="divider"></div>
+
+  <!-- EN PANE -->
+  <div class="pane" id="paneEN">
+    <div class="pane-header">
+      <span class="lang-flag">🇬🇧</span>
+      <span class="lang-name badge-en">English</span>
+      <span class="pane-url" id="urlShowEN">—</span>
+      <div class="status-dot" id="dotEN"></div>
+      <button class="open-tab-btn" onclick="openTab('en')">Open tab ↗</button>
+    </div>
+    <div class="frame-container">
+      <iframe id="frameEN" src="about:blank" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+      <div class="frame-overlay" id="overlayEN">
+        <div class="overlay-icon">🇬🇧</div>
+        <div class="overlay-text">Enter a URL and press <strong>Open</strong><br>The English page will appear here</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- STATUS BAR -->
+<div class="statusbar">
+  <span id="statusMsg">พร้อมใช้งาน — กรอก URL แล้วกด เปิด</span>
+  <span class="sep">|</span>
+  <span>หากเว็บบล็อก iframe ให้กด <strong>เปิดแท็บคู่ ↗</strong></span>
+  <div class="sync-indicator" id="syncIndicator" style="display:none;">
+    <span class="sync-icon">⟳</span> ซิงค์แล้ว
+  </div>
+</div>
+
+<script>
+// ── URL DATABASE ──
+const SITE_MAP = {
+  'wikipedia.org': {
+    th: 'https://th.wikipedia.org/wiki/หน้าหลัก',
+    en: 'https://en.wikipedia.org/wiki/Main_Page'
+  },
+  'bbc.com': {
+    th: 'https://www.bbc.com/thai',
+    en: 'https://www.bbc.com/news'
+  },
+  'bbc': {
+    th: 'https://www.bbc.com/thai',
+    en: 'https://www.bbc.com/news'
+  },
+  'reuters.com': {
+    th: 'https://www.reuters.com/world/asia-pacific/',
+    en: 'https://www.reuters.com'
+  },
+  'voa': {
+    th: 'https://www.voathai.com',
+    en: 'https://www.voanews.com'
+  },
+  'voathai.com': {
+    th: 'https://www.voathai.com',
+    en: 'https://www.voanews.com'
+  },
+  'voanews.com': {
+    th: 'https://www.voathai.com',
+    en: 'https://www.voanews.com'
+  },
+  'theguardian.com': {
+    th: 'https://www.theguardian.com/world/asia-pacific',
+    en: 'https://www.theguardian.com'
+  },
+  'un.org': {
+    th: 'https://www.un.org/th/',
+    en: 'https://www.un.org/en/'
+  },
+  'who.int': {
+    th: 'https://www.who.int/th',
+    en: 'https://www.who.int/en'
+  },
+};
+
+let currentTH = '';
+let currentEN = '';
+
+function normalizeURL(raw) {
+  raw = raw.trim();
+  if (!raw.startsWith('http')) raw = 'https://' + raw;
+  return raw;
+}
+
+function guessURLs(input) {
+  input = input.trim().replace(/^https?:\/\//, '').replace(/^www\./, '');
+  const base = input.split('/')[0].toLowerCase();
+
+  // Check known map
+  for (const key of Object.keys(SITE_MAP)) {
+    if (base === key || base.endsWith('.' + key) || input.startsWith(key)) {
+      return SITE_MAP[key];
+    }
+  }
+
+  // Heuristic: subdomain lang switch
+  const full = normalizeURL(input);
+  try {
+    const u = new URL(full);
+    const host = u.hostname;
+    const path = u.pathname;
+
+    if (host.startsWith('th.')) {
+      return { th: full, en: full.replace('://th.', '://en.') };
+    }
+    if (host.startsWith('en.')) {
+      return { en: full, th: full.replace('://en.', '://th.') };
+    }
+    if (path.includes('/th/')) {
+      return { th: full, en: full.replace('/th/', '/en/') };
+    }
+    if (path.includes('/en/')) {
+      return { en: full, th: full.replace('/en/', '/th/') };
+    }
+
+    // Fallback: open same URL both sides
+    return { th: full, en: full };
+  } catch(e) {
+    return { th: full, en: full };
+  }
+}
+
+function setLoading(lang) {
+  const dot = document.getElementById('dot' + lang.toUpperCase());
+  dot.className = 'status-dot loading';
+}
+
+function setReady(lang) {
+  const dot = document.getElementById('dot' + lang.toUpperCase());
+  dot.className = 'status-dot ready';
+}
+
+function loadURL() {
+  const raw = document.getElementById('urlInput').value;
+  if (!raw.trim()) return;
+
+  const urls = guessURLs(raw);
+  currentTH = urls.th;
+  currentEN = urls.en;
+
+  applyLoad();
+}
+
+function loadPreset(key) {
+  document.getElementById('urlInput').value = key;
+  const urls = guessURLs(key);
+  currentTH = urls.th;
+  currentEN = urls.en;
+  applyLoad();
+}
+
+function applyLoad() {
+  // Update URL labels
+  document.getElementById('urlShowTH').textContent = currentTH.replace(/^https?:\/\//, '');
+  document.getElementById('urlShowEN').textContent = currentEN.replace(/^https?:\/\//, '');
+
+  // Hide overlays
+  document.getElementById('overlayTH').classList.add('hidden');
+  document.getElementById('overlayEN').classList.add('hidden');
+
+  // Set loading
+  setLoading('th');
+  setLoading('en');
+
+  document.getElementById('statusMsg').textContent = 'กำลังโหลด...';
+  document.getElementById('syncIndicator').style.display = 'none';
+
+  // Load iframes
+  const fTH = document.getElementById('frameTH');
+  const fEN = document.getElementById('frameEN');
+
+  fTH.src = currentTH;
+  fEN.src = currentEN;
+
+  // Simulate ready (real onload blocked by CORS on many sites)
+  fTH.onload = () => setReady('th');
+  fEN.onload = () => setReady('en');
+
+  setTimeout(() => {
+    setReady('th');
+    setReady('en');
+    document.getElementById('statusMsg').textContent = 'โหลดเสร็จ ✓  หากหน้าว่าง ให้กด "เปิดแท็บคู่ ↗"';
+    document.getElementById('syncIndicator').style.display = 'flex';
+  }, 3000);
+}
+
+function openTab(lang) {
+  const url = lang === 'th' ? currentTH : currentEN;
+  if (!url) { alert('กรอก URL ก่อนแล้วกด เปิด'); return; }
+  window.open(url, '_blank');
+}
+
+function openBothTabs() {
+  if (!currentTH || !currentEN) {
+    // Try loading first
+    loadURL();
+    setTimeout(() => {
+      if (currentTH) window.open(currentTH, '_blank');
+      if (currentEN) setTimeout(() => window.open(currentEN, '_blank'), 200);
+    }, 100);
+    return;
+  }
+  window.open(currentTH, '_blank');
+  setTimeout(() => window.open(currentEN, '_blank'), 200);
+}
+
+// ── DRAG DIVIDER ──
+const divider = document.getElementById('divider');
+const framesArea = document.getElementById('framesArea');
+let dragging = false;
+
+divider.addEventListener('mousedown', e => {
+  dragging = true;
+  document.body.style.cursor = 'col-resize';
+  document.body.style.userSelect = 'none';
+  e.preventDefault();
+});
+
+document.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  const rect = framesArea.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const total = rect.width - 4;
+  const leftPct = Math.min(Math.max(x / total * 100, 20), 80);
+  const rightPct = 100 - leftPct;
+  framesArea.style.gridTemplateColumns = `${leftPct}fr 4px ${rightPct}fr`;
+});
+
+document.addEventListener('mouseup', () => {
+  dragging = false;
+  document.body.style.cursor = '';
+  document.body.style.userSelect = '';
+});
+
+// Enter key
+document.getElementById('urlInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') loadURL();
+});
+</script>
+
+</body>
+</html>
